@@ -12,6 +12,10 @@ import {
   WorkDetail,
 } from "@/lib/remuneration-stats";
 import { getEmployeeParams, saveEmployeeParams } from "@/lib/employee-params";
+import {
+  calculateBonusStatus,
+  formatBonusDetail,
+} from "@/lib/bonus-calc";
 
 const inputClass =
   "w-full rounded border border-[#2a3548] bg-[#0d1117] px-3 py-2 text-sm text-white focus:border-[#34d399] focus:outline-none";
@@ -39,8 +43,6 @@ export function EmployeeRemunerationCard({
   const [draftParams, setDraftParams] = useState<RemunerationParams>(savedParams);
   const [editingParams, setEditingParams] = useState(false);
   const [showWorkDetails, setShowWorkDetails] = useState(false);
-  const [showBonusEdit, setShowBonusEdit] = useState(false);
-  const [bonusInput, setBonusInput] = useState("0");
 
   useEffect(() => {
     const p = getEmployeeParams(employee.id);
@@ -48,7 +50,15 @@ export function EmployeeRemunerationCard({
     setDraftParams(p);
   }, [employee.id]);
 
-  const breakdown = calculateRemuneration(params, stats);
+  const bonusStatus = calculateBonusStatus({
+    workDays: stats.workDays,
+    weekdayWorkDays: stats.weekdayWorkDays,
+    emergencyHours: stats.emergencyHours,
+  });
+  const breakdown = calculateRemuneration(
+    { ...params, qualityBonus: bonusStatus.totalBonus },
+    stats
+  );
   const isDirty = JSON.stringify(draftParams) !== JSON.stringify(params);
 
   const updateDraft = (key: keyof RemunerationParams, value: number) => {
@@ -65,16 +75,6 @@ export function EmployeeRemunerationCard({
   const handleCancelParams = () => {
     setDraftParams(params);
     setEditingParams(false);
-  };
-
-  const handleSaveBonus = () => {
-    const val = Number(bonusInput) || 0;
-    const updated = { ...params, qualityBonus: val };
-    saveEmployeeParams(employee.id, updated);
-    setParams(updated);
-    setDraftParams(updated);
-    setShowBonusEdit(false);
-    onParamsSaved?.();
   };
 
   const basicDetail = dayBasedFeeDetail(stats.workDays, params.basicDailyFee);
@@ -109,8 +109,8 @@ export function EmployeeRemunerationCard({
     },
     {
       label: "獎金",
-      detail: "",
-      amount: breakdown.qualityBonus,
+      detail: formatBonusDetail(bonusStatus),
+      amount: bonusStatus.totalBonus,
     },
   ];
 
@@ -218,43 +218,18 @@ export function EmployeeRemunerationCard({
           )}
 
           <div className="mt-4 border-t border-[#2a3548] pt-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] text-[#8b95a5]">獎金</p>
-                <p className="text-sm font-medium text-white">
-                  ${formatMoney(params.qualityBonus)}
-                </p>
-              </div>
-              {canEditParams && (
-                <button
-                  onClick={() => {
-                    setBonusInput(String(params.qualityBonus));
-                    setShowBonusEdit(true);
-                  }}
-                  className="rounded border border-[#34d399]/50 px-2 py-0.5 text-[10px] text-[#34d399]"
-                >
-                  + 設定
-                </button>
-              )}
+            <div>
+              <p className="text-[10px] text-[#8b95a5]">獎金（依獎金制度自動帶入）</p>
+              <p className="text-sm font-medium text-white">
+                ${formatMoney(bonusStatus.totalBonus)}
+              </p>
+              <p className="mt-0.5 text-[10px] text-[#5a6578]">
+                {formatBonusDetail(bonusStatus)}
+              </p>
             </div>
           </div>
         </div>
       </div>
-
-      {showBonusEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-xl border border-[#2a3548] bg-[#111827] p-6">
-            <h4 className="mb-4 text-base font-medium text-[#f0c040]">
-              {employee.name} — 獎金
-            </h4>
-            <input type="number" className={inputClass} value={bonusInput} onChange={(e) => setBonusInput(e.target.value)} />
-            <div className="mt-4 flex gap-2">
-              <button onClick={() => setShowBonusEdit(false)} className="flex-1 rounded border border-[#2a3548] py-2 text-sm text-[#8b95a5]">取消</button>
-              <button onClick={handleSaveBonus} className="flex-1 rounded bg-[#34d399] py-2 text-sm font-medium text-[#0a0e17]">確定</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

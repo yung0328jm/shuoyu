@@ -163,7 +163,7 @@ export function getWorkDetails(
 
 export function getEmployeesWithSchedule(year: number, month: number) {
   const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
-  const users = getUsers().filter((u) => u.role === "employee");
+  const users = getUsers();
   const events = getCalendarEvents().filter(
     (e) => e.type === "personnel" && e.date.startsWith(prefix)
   );
@@ -176,4 +176,31 @@ export function getEmployeesWithSchedule(year: number, month: number) {
   return users.filter(
     (u) => scheduledNames.has(u.name) || scheduledUserIds.has(u.id)
   );
+}
+
+export function hasWorkRecord(
+  userName: string,
+  year: number,
+  month: number
+): boolean {
+  const s = getWorkStats(userName, year, month);
+  return s.workDays > 0 || s.emergencyHours > 0;
+}
+
+/** 有出工排程或出勤紀錄的使用者（含管理層） */
+export function getUsersWithWorkOrSchedule(
+  year: number,
+  month: number
+): User[] {
+  const withSchedule = getEmployeesWithSchedule(year, month);
+  const withWork = getUsers().filter((u) => hasWorkRecord(u.name, year, month));
+  const seen = new Set<string>();
+  const combined: User[] = [];
+  for (const u of [...withSchedule, ...withWork]) {
+    if (!seen.has(u.id)) {
+      seen.add(u.id);
+      combined.push(u);
+    }
+  }
+  return combined.sort((a, b) => a.name.localeCompare(b.name, "zh-TW"));
 }

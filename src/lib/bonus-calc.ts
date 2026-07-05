@@ -62,3 +62,16 @@ export function formatBonusMoney(n: number) {
     maximumFractionDigits: 0,
   });
 }
+
+export function formatBonusDetail(bonus: BonusStatus): string {
+  const parts: string[] = [];
+  if (bonus.milestoneBonus > 0) {
+    parts.push(`滿28天 $${formatBonusMoney(bonus.milestoneBonus)}`);
+  }
+  if (bonus.overtimeBonus > 0) {
+    parts.push(
+      `加班 ${bonus.emergencyHours}h × $${formatBonusMoney(bonus.overtimeRate)}`
+    );
+  }
+  return parts.join(" + ") || "依獎金制度自動計算";
+}

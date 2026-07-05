@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { User } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { getEmployeeUsers } from "@/lib/storage";
-import { getWorkStats } from "@/lib/remuneration-stats";
+import { getUsers } from "@/lib/storage";
+import {
+  getUsersWithWorkOrSchedule,
+  hasWorkRecord,
+  getWorkStats,
+} from "@/lib/remuneration-stats";
 import {
   calculateBonusStatus,
   formatBonusMoney,
@@ -41,18 +45,19 @@ export function BonusPanel() {
     const rules = getBonusRules();
     setRulesText(rules.description);
 
-    const allEmployees = getEmployeeUsers();
     if (isAdmin) {
-      setEmployees(allEmployees);
+      setEmployees(getUsersWithWorkOrSchedule(year, month));
     } else if (user) {
-      const self =
-        allEmployees.find((e) => e.id === user.id) ??
-        (user.role === "employee" ? undefined : user);
-      setEmployees(self ? [self as User] : []);
+      const self = getUsers().find((e) => e.id === user.id);
+      if (self && hasWorkRecord(self.name, year, month)) {
+        setEmployees([self]);
+      } else {
+        setEmployees([]);
+      }
     } else {
       setEmployees([]);
     }
-  }, [user, isAdmin, syncVersion]);
+  }, [user, isAdmin, syncVersion, year, month]);
 
   useEffect(() => {
     refresh();

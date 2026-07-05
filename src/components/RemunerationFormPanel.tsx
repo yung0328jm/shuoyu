@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { User } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { getEmployeeUsers } from "@/lib/storage";
-import { getEmployeesWithSchedule, getWorkStats } from "@/lib/remuneration-stats";
+import { getUsers } from "@/lib/storage";
+import {
+  getUsersWithWorkOrSchedule,
+  hasWorkRecord,
+} from "@/lib/remuneration-stats";
 import { useDataSyncVersion } from "@/hooks/useDataSyncVersion";
 import { formatMonthYear } from "@/lib/utils";
 import { EmployeeRemunerationCard } from "@/components/EmployeeRemunerationCard";
@@ -22,31 +25,11 @@ export function RemunerationFormPanel() {
   const syncVersion = useDataSyncVersion();
 
   const refresh = useCallback(() => {
-    const allEmployees = getEmployeeUsers();
-
     if (isManager) {
-      const withSchedule = getEmployeesWithSchedule(year, month);
-      const withWork = allEmployees.filter((e) => {
-        const s = getWorkStats(e.name, year, month);
-        return s.workDays > 0 || s.emergencyHours > 0;
-      });
-      const seen = new Set<string>();
-      const combined: User[] = [];
-      for (const e of [...withSchedule, ...withWork]) {
-        if (!seen.has(e.id)) {
-          seen.add(e.id);
-          combined.push(e);
-        }
-      }
-      setCards(combined);
+      setCards(getUsersWithWorkOrSchedule(year, month));
     } else if (user) {
-      const self = allEmployees.find((e) => e.id === user.id);
-      const selfStats = self ? getWorkStats(self.name, year, month) : null;
-      if (
-        self &&
-        selfStats &&
-        (selfStats.workDays > 0 || selfStats.emergencyHours > 0)
-      ) {
+      const self = getUsers().find((e) => e.id === user.id);
+      if (self && hasWorkRecord(self.name, year, month)) {
         setCards([self]);
       } else {
         setCards([]);
@@ -80,7 +63,7 @@ export function RemunerationFormPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-[#8b95a5]">
-          有出工排程的員工會自動顯示勞務報酬單，無需手動產生
+          有出工排程的人員（含管理層）會自動顯示勞務報酬單，無需手動產生
         </p>
         <div className="flex items-center gap-4">
           <button
@@ -125,7 +108,7 @@ export function RemunerationFormPanel() {
 
       {isManager && cards.length > 0 && (
         <p className="text-center text-xs text-[#5a6578]">
-          共 {cards.length} 位員工有出工紀錄 · 管理員可個別設定每位員工的費用參數
+          共 {cards.length} 位人員有出工紀錄 · 管理員可個別設定每位人員的費用參數
         </p>
       )}
     </div>
