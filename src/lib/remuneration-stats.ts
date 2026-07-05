@@ -45,22 +45,29 @@ function buildDailyHoursMap(
   return hoursByDate;
 }
 
+function isWeekday(date: string): boolean {
+  const dow = new Date(`${date}T12:00:00`).getDay();
+  return dow !== 0 && dow !== 6;
+}
+
 function computeDayStats(hoursByDate: Map<string, number>) {
   let fullDays = 0;
   let partialDayCount = 0;
+  let weekdayWorkDays = 0;
 
-  hoursByDate.forEach((hours) => {
+  hoursByDate.forEach((hours, date) => {
     if (hours <= 0) return;
     if (hours >= STANDARD_WORK_HOURS) {
       fullDays += 1;
     } else {
       partialDayCount += 1;
     }
+    if (isWeekday(date)) weekdayWorkDays += 1;
   });
 
   const workDays = fullDays + partialDayCount;
 
-  return { workDays, fullDays, partialDayCount };
+  return { workDays, fullDays, partialDayCount, weekdayWorkDays };
 }
 
 export function getWorkStats(userName: string, year: number, month: number) {
@@ -79,7 +86,8 @@ export function getWorkStats(userName: string, year: number, month: number) {
   );
 
   const hoursByDate = buildDailyHoursMap(scheduleEvents, attendance);
-  const { workDays, fullDays, partialDayCount } = computeDayStats(hoursByDate);
+  const { workDays, fullDays, partialDayCount, weekdayWorkDays } =
+    computeDayStats(hoursByDate);
 
   const approvedEmergency = getPendingEntries().filter(
     (e) =>
@@ -95,6 +103,7 @@ export function getWorkStats(userName: string, year: number, month: number) {
     workDays,
     fullDays,
     partialDayCount,
+    weekdayWorkDays,
     emergencyHours,
     nightMealDays,
   };

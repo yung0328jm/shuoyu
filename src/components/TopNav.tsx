@@ -20,6 +20,7 @@ const navItems: {
   { href: "/site-entry", label: "入廠異動申請", icon: "🏗", roles: ["admin"] },
   { href: "/approvals", label: "待審核", icon: "✅", roles: ["admin", "manager"] },
   { href: "/remuneration", label: "勞務報酬單", icon: "📄" },
+  { href: "/bonus", label: "獎金制度", icon: "🏆" },
   { href: "/attendance", label: "出勤紀錄", icon: "🕐" },
   { href: "/punch", label: "出勤打卡", icon: "📱" },
   { href: "/expenses", label: "支出管理", icon: "💰" },

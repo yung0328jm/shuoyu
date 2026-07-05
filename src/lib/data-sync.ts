@@ -14,7 +14,8 @@ export type DocumentKey =
   | "expenses"
   | "contractors"
   | "app_settings"
-  | "todos";
+  | "todos"
+  | "bonus_rules";
 
 const SYNC_CHANNEL = "shuoyu-sync";
 const POLL_INTERVAL_MS = 30_000;
