@@ -28,7 +28,7 @@ export function RemunerationFormPanel() {
       const withSchedule = getEmployeesWithSchedule(year, month);
       const withWork = allEmployees.filter((e) => {
         const s = getWorkStats(e.name, year, month);
-        return s.workDays > 0 || s.partialHours > 0 || s.emergencyHours > 0;
+        return s.workDays > 0 || s.emergencyHours > 0;
       });
       const seen = new Set<string>();
       const combined: User[] = [];
@@ -45,9 +45,7 @@ export function RemunerationFormPanel() {
       if (
         self &&
         selfStats &&
-        (selfStats.workDays > 0 ||
-          selfStats.partialHours > 0 ||
-          selfStats.emergencyHours > 0)
+        (selfStats.workDays > 0 || selfStats.emergencyHours > 0)
       ) {
         setCards([self]);
       } else {

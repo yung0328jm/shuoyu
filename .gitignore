@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# capacitor android build
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab

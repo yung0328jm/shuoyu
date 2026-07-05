@@ -8,25 +8,19 @@ export interface RemunerationParams {
 }
 
 export interface WorkStats {
-  /** 有出工紀錄的天數（含滿日與未滿日） */
+  /** 有出工紀錄的天數（有出工即算一工） */
   workDays: number;
   /** 淨工時 ≥ 8 小時的天數 */
   fullDays: number;
-  /** 未滿 8 小時的天數 */
+  /** 未滿 8 小時的天數（僅供標示，不影響計薪） */
   partialDayCount: number;
-  /** 未滿 8 小時日的淨工時合計 */
-  partialHours: number;
-  /** 以 8 小時為 1 日的等效天數（滿日 + 未滿時數÷8） */
-  dayUnits: number;
   emergencyHours: number;
-  /** 未滿 8 小時日所缺時數合計（8 − 當日工時） */
-  incompleteHours: number;
   nightMealDays: number;
 }
 
-/** 換算成以 8 小時為 1 日的等效天數 */
+/** 計薪天數：有出工即算一工 */
 export function getDayUnits(stats: WorkStats): number {
-  return stats.dayUnits;
+  return stats.workDays;
 }
 
 export interface RemunerationBreakdown {

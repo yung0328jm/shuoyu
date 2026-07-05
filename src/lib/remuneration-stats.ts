@@ -14,6 +14,8 @@ export interface WorkDetail {
   date: string;
   site: string;
   emergencyHours: number;
+  /** 當日有出工但淨工時未滿 8 小時（僅供標示，不影響計薪） */
+  isUnderFullDay: boolean;
 }
 
 export function findUserByScheduleName(name: string): User | undefined {
@@ -46,8 +48,6 @@ function buildDailyHoursMap(
 function computeDayStats(hoursByDate: Map<string, number>) {
   let fullDays = 0;
   let partialDayCount = 0;
-  let partialHours = 0;
-  let incompleteHours = 0;
 
   hoursByDate.forEach((hours) => {
     if (hours <= 0) return;
@@ -55,15 +55,12 @@ function computeDayStats(hoursByDate: Map<string, number>) {
       fullDays += 1;
     } else {
       partialDayCount += 1;
-      partialHours += hours;
-      incompleteHours += STANDARD_WORK_HOURS - hours;
     }
   });
 
   const workDays = fullDays + partialDayCount;
-  const dayUnits = fullDays + partialHours / STANDARD_WORK_HOURS;
 
-  return { workDays, fullDays, partialDayCount, partialHours, incompleteHours, dayUnits };
+  return { workDays, fullDays, partialDayCount };
 }
 
 export function getWorkStats(userName: string, year: number, month: number) {
@@ -82,8 +79,7 @@ export function getWorkStats(userName: string, year: number, month: number) {
   );
 
   const hoursByDate = buildDailyHoursMap(scheduleEvents, attendance);
-  const { workDays, fullDays, partialDayCount, partialHours, incompleteHours, dayUnits } =
-    computeDayStats(hoursByDate);
+  const { workDays, fullDays, partialDayCount } = computeDayStats(hoursByDate);
 
   const approvedEmergency = getPendingEntries().filter(
     (e) =>
@@ -99,10 +95,7 @@ export function getWorkStats(userName: string, year: number, month: number) {
     workDays,
     fullDays,
     partialDayCount,
-    partialHours,
-    dayUnits,
     emergencyHours,
-    incompleteHours,
     nightMealDays,
   };
 }
@@ -122,6 +115,11 @@ export function getWorkDetails(
       e.date.startsWith(prefix) &&
       (e.label === userName || (user && e.userId === user.id))
   );
+
+  const attendance = getAttendanceRecords().filter(
+    (r) => r.userName === userName && r.date.startsWith(prefix)
+  );
+  const hoursByDate = buildDailyHoursMap(personnelEvents, attendance);
 
   const emergencyMap = new Map<string, number>();
   getPendingEntries()
@@ -143,10 +141,12 @@ export function getWorkDetails(
           e.date === pe.date &&
           e.scheduleGroupId === pe.scheduleGroupId
       );
+      const hours = hoursByDate.get(pe.date) ?? 0;
       return {
         date: pe.date,
         site: loc?.label || "—",
         emergencyHours: emergencyMap.get(pe.date) || 0,
+        isUnderFullDay: hours > 0 && hours < STANDARD_WORK_HOURS,
       };
     })
     .sort((a, b) => a.date.localeCompare(b.date));
