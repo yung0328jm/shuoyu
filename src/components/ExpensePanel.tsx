@@ -18,6 +18,7 @@ import {
   EXPENSE_TYPE_LABELS,
 } from "@/lib/types";
 import { useDataSyncVersion } from "@/hooks/useDataSyncVersion";
+import { AmountCalculatorModal } from "@/components/AmountCalculatorModal";
 
 const STATUS_COLORS: Record<string, string> = {
   confirmed: "text-green-400 bg-green-400/10",
@@ -38,6 +39,7 @@ export function ExpensePanel() {
   const [formAmount, setFormAmount] = useState("");
   const [formNote, setFormNote] = useState("");
   const [message, setMessage] = useState("");
+  const [showCalculator, setShowCalculator] = useState(false);
 
   const isManager = user?.role === "admin" || user?.role === "manager";
 
@@ -197,12 +199,11 @@ export function ExpensePanel() {
           <label className="block text-xs text-[#8b95a5]">
             金額（元）
             <input
-              type="number"
-              min="1"
+              readOnly
               value={formAmount}
-              onChange={(e) => setFormAmount(e.target.value)}
-              placeholder="0"
-              className="mt-1 w-full rounded border border-[#2a3548] bg-[#0d1117] px-3 py-2 text-sm text-white"
+              onClick={() => setShowCalculator(true)}
+              placeholder="點擊開啟計算機"
+              className="mt-1 w-full cursor-pointer rounded border border-[#2a3548] bg-[#0d1117] px-3 py-2 text-sm text-white placeholder:text-[#4a5568] hover:border-[#f0c040]/50"
             />
           </label>
           <label className="block text-xs text-[#8b95a5] sm:col-span-2 lg:col-span-1">
@@ -232,6 +233,16 @@ export function ExpensePanel() {
           </p>
         )}
       </section>
+
+      <AmountCalculatorModal
+        open={showCalculator}
+        initialValue={formAmount}
+        onClose={() => setShowCalculator(false)}
+        onConfirm={(value) => {
+          setFormAmount(String(value));
+          setShowCalculator(false);
+        }}
+      />
 
       {/* 篩選 + 明細表 */}
       <section className="space-y-4">
