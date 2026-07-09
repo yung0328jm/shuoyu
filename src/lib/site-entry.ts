@@ -3,6 +3,7 @@ import { getCalendarEvents, saveCalendarEvents, getAttendanceRecords, saveAttend
 import { resolveSiteForPersonnel } from "./calendar-site";
 import {
   calcHoursFromTimes,
+  calcNetWorkHoursFromTimes,
   syncAutoEmergencyEntry,
 } from "./emergency-hours";
 import { getSiteLateTime } from "./site-late-settings";
@@ -411,7 +412,7 @@ function syncAttendanceFromLaborEdit(
   const idx = all.findIndex(
     (r) => r.userId === userId && r.date === date && r.site === site
   );
-  const hours = endTime ? calcHoursBetween(startTime, endTime) : 0;
+  const hours = endTime ? calcNetWorkHoursFromTimes(startTime, endTime) : 0;
   const threshold = getSiteLateTime(site);
   let status: AttendanceStatus = startTime > threshold ? "late" : "normal";
   if (endTime && hours > 8) status = "overtime";

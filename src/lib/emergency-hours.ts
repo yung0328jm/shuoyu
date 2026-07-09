@@ -6,6 +6,13 @@ export const LUNCH_BREAK_HOURS = 1;
 /** 毛工時超過此值才扣午休 */
 export const LUNCH_DEDUCT_THRESHOLD = 4;
 
+export interface EmergencyHoursResult {
+  hours: number;
+  exactHours: number;
+  partialHourRounded: boolean;
+  status: PendingEntry["status"] | null;
+}
+
 export function calcHoursFromTimes(start: string, end: string): number {
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
@@ -28,10 +35,38 @@ export function calcNetWorkHoursFromTimes(start: string, end: string): number {
   return calcNetWorkHours(calcHoursFromTimes(start, end));
 }
 
-/** 超過 8 小時的部分 = 緊急追加時數（以扣午休後的淨工時計算） */
+/** 超過 8 小時的部分 = 緊急追加時數（精確值，未進位） */
 export function calcEmergencyHours(netHours: number): number {
   if (netHours <= STANDARD_WORK_HOURS) return 0;
   return Math.round((netHours - STANDARD_WORK_HOURS) * 10) / 10;
+}
+
+/** 緊急時數進位：滿整小時保留，未滿整小時以 0.5 計 */
+export function roundEmergencyHours(exactHours: number): number {
+  if (exactHours <= 0) return 0;
+  const full = Math.floor(exactHours + 1e-9);
+  const remainder = exactHours - full;
+  if (remainder < 0.05) return full;
+  return full + 0.5;
+}
+
+export function hasPartialHourRemainder(exactHours: number): boolean {
+  if (exactHours <= 0) return false;
+  const remainder = exactHours - Math.floor(exactHours + 1e-9);
+  return remainder >= 0.05;
+}
+
+export function buildEmergencyHoursResult(
+  exactHours: number,
+  status: PendingEntry["status"] | null
+): EmergencyHoursResult {
+  const rounded = roundEmergencyHours(exactHours);
+  return {
+    hours: rounded,
+    exactHours,
+    partialHourRounded: hasPartialHourRemainder(exactHours),
+    status,
+  };
 }
 
 export function syncAutoEmergencyEntry(params: {
@@ -45,7 +80,8 @@ export function syncAutoEmergencyEntry(params: {
   const netHours =
     params.totalHours ??
     calcNetWorkHoursFromTimes(params.startTime, params.endTime);
-  const emergencyHours = calcEmergencyHours(netHours);
+  const exactHours = calcEmergencyHours(netHours);
+  const roundedHours = roundEmergencyHours(exactHours);
   const all = getPendingEntries();
   const autoIdx = all.findIndex(
     (e) =>
@@ -60,7 +96,7 @@ export function syncAutoEmergencyEntry(params: {
       e.personnel === params.personnel
   );
 
-  if (emergencyHours <= 0) {
+  if (exactHours <= 0) {
     if (autoIdx >= 0) {
       savePendingEntries(all.filter((_, i) => i !== autoIdx));
     }
@@ -69,15 +105,23 @@ export function syncAutoEmergencyEntry(params: {
 
   if (manualIdx >= 0) return;
 
+  const existing = autoIdx >= 0 ? all[autoIdx] : null;
+  const preserveAdminEdit = existing?.hoursAdjustedByAdmin === true;
+
   const entry: PendingEntry = {
-    id: autoIdx >= 0 ? all[autoIdx].id : `auto-em-${Date.now()}`,
+    id: existing?.id ?? `auto-em-${Date.now()}`,
     date: params.date,
     startTime: params.startTime,
     endTime: params.endTime,
-    hours: emergencyHours,
+    hours: preserveAdminEdit ? existing!.hours : roundedHours,
+    exactHours,
+    partialHourRounded: preserveAdminEdit
+      ? existing!.partialHourRounded
+      : hasPartialHourRemainder(exactHours),
+    hoursAdjustedByAdmin: preserveAdminEdit,
     applicant: params.applicant,
     personnel: params.personnel,
-    status: "pending",
+    status: existing?.status ?? "pending",
   };
 
   if (autoIdx >= 0) {
@@ -90,19 +134,56 @@ export function syncAutoEmergencyEntry(params: {
 export function resolveEmergencyHours(
   netWorkHours: number,
   pending?: PendingEntry | null
-): { hours: number; status: PendingEntry["status"] | null } {
+): EmergencyHoursResult {
+  const exactHours = calcEmergencyHours(netWorkHours);
+
   if (pending) {
     if (pending.status === "rejected") {
-      return { hours: 0, status: "rejected" };
+      return buildEmergencyHoursResult(0, "rejected");
     }
-    return { hours: pending.hours, status: pending.status };
+    if (pending.hoursAdjustedByAdmin) {
+      return {
+        hours: pending.hours,
+        exactHours: pending.exactHours ?? exactHours,
+        partialHourRounded: pending.partialHourRounded ?? false,
+        status: pending.status,
+      };
+    }
+    if (pending.id.startsWith("auto-em-")) {
+      const result = buildEmergencyHoursResult(exactHours, pending.status);
+      if (result.hours <= 0) {
+        return { ...result, hours: 0 };
+      }
+      return result;
+    }
+    return {
+      hours: pending.hours,
+      exactHours: pending.exactHours ?? exactHours,
+      partialHourRounded: pending.partialHourRounded ?? false,
+      status: pending.status,
+    };
   }
 
-  const auto = calcEmergencyHours(netWorkHours);
-  if (auto > 0) {
-    return { hours: auto, status: "pending" };
-  }
-  return { hours: 0, status: null };
+  const result = buildEmergencyHoursResult(
+    exactHours,
+    exactHours > 0 ? "pending" : null
+  );
+  return result;
+}
+
+export function updateEmergencyEntryHours(id: string, hours: number): boolean {
+  const all = getPendingEntries();
+  const idx = all.findIndex((e) => e.id === id);
+  if (idx === -1) return false;
+  const val = Math.max(0, Math.round(hours * 10) / 10);
+  all[idx] = {
+    ...all[idx],
+    hours: val,
+    hoursAdjustedByAdmin: true,
+    partialHourRounded: false,
+  };
+  savePendingEntries(all);
+  return true;
 }
 
 export function updateEmergencyEntryStatus(

@@ -23,6 +23,8 @@ import {
 } from "@/lib/expenses";
 import { useAuth } from "@/context/AuthContext";
 import { useDataSyncVersion } from "@/hooks/useDataSyncVersion";
+import { EmergencyHoursEditor, EmergencyHoursHint } from "@/components/EmergencyHoursEditor";
+import { calcNetWorkHoursFromTimes, calcEmergencyHours, hasPartialHourRemainder } from "@/lib/emergency-hours";
 
 interface ApprovalsPanelProps {
   onUpdate?: () => void;
@@ -192,7 +194,16 @@ export function ApprovalsPanel({ onUpdate }: ApprovalsPanelProps) {
             緊急追加審核（{entries.length}）
           </h3>
           <div className="space-y-3">
-            {entries.map((entry) => (
+            {entries.map((entry) => {
+              const exact =
+                entry.exactHours ??
+                calcEmergencyHours(
+                  calcNetWorkHoursFromTimes(entry.startTime, entry.endTime)
+                );
+              const partial =
+                entry.partialHourRounded ??
+                (hasPartialHourRemainder(exact) && !entry.hoursAdjustedByAdmin);
+              return (
               <div
                 key={entry.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#8b5a2b] bg-[#1a1510] px-4 py-4"
@@ -209,6 +220,18 @@ export function ApprovalsPanel({ onUpdate }: ApprovalsPanelProps) {
                       <span className="ml-1 text-yellow-400">（超時自動產生，已扣午休）</span>
                     )}
                   </div>
+                  <EmergencyHoursHint
+                    exactHours={exact}
+                    hours={entry.hours}
+                    partialHourRounded={partial}
+                  />
+                  <EmergencyHoursEditor
+                    entryId={entry.id}
+                    hours={entry.hours}
+                    exactHours={exact}
+                    partialHourRounded={partial}
+                    onSaved={refresh}
+                  />
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -227,7 +250,8 @@ export function ApprovalsPanel({ onUpdate }: ApprovalsPanelProps) {
                   </button>
                 </div>
               </div>
-            ))}
+            );
+            })}
           </div>
         </section>
       )}

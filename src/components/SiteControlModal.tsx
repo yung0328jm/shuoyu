@@ -14,6 +14,7 @@ import {
   saveCalendarEvents,
 } from "@/lib/storage";
 import { updateEmergencyEntryStatus } from "@/lib/emergency-hours";
+import { EmergencyHoursEditor, EmergencyHoursHint } from "@/components/EmergencyHoursEditor";
 import { useAuth } from "@/context/AuthContext";
 
 interface SiteControlModalProps {
@@ -109,7 +110,7 @@ export function SiteControlModal({
               )}
             </p>
             <p className="mt-1 text-[10px] text-[#5a6578]">
-              工時已扣除午休 1 小時 · 緊急追加需管理員審核後才計入勞務報酬單
+              工時已扣除午休 1 小時 · 緊急追加滿整小時計 1、未滿整小時暫計 0.5 · 需管理員審核
             </p>
           </div>
           <button
@@ -147,6 +148,7 @@ export function SiteControlModal({
                     canManage={canManage}
                     onDelete={() => handleDeletePersonnel(row)}
                     onEmergencyReview={handleEmergencyReview}
+                    onEmergencyUpdated={reload}
                   />
                 ))}
               </tbody>
@@ -172,11 +174,13 @@ function PersonnelRow({
   canManage,
   onDelete,
   onEmergencyReview,
+  onEmergencyUpdated,
 }: {
   row: SitePersonnelRow;
   canManage: boolean;
   onDelete: () => void;
   onEmergencyReview: (id: string, status: "approved" | "rejected") => void;
+  onEmergencyUpdated: () => void;
 }) {
   return (
     <tr className="text-[#c8cdd5]">
@@ -202,6 +206,24 @@ function PersonnelRow({
           <div className="text-xs text-red-400">
             緊急追加 {row.emergencyHours} 小時
             <span className="ml-1 text-[#5a6578]">（已扣午休）</span>
+            {canManage &&
+              row.emergencyStatus === "pending" &&
+              row.emergencyEntryId && (
+                <EmergencyHoursEditor
+                  entryId={row.emergencyEntryId}
+                  hours={row.emergencyHours}
+                  exactHours={row.exactEmergencyHours}
+                  partialHourRounded={row.partialHourRounded}
+                  onSaved={onEmergencyUpdated}
+                />
+              )}
+            {(!canManage || row.emergencyStatus !== "pending") && (
+              <EmergencyHoursHint
+                exactHours={row.exactEmergencyHours}
+                hours={row.emergencyHours}
+                partialHourRounded={row.partialHourRounded}
+              />
+            )}
           </div>
         )}
       </td>

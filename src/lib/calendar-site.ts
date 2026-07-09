@@ -14,6 +14,8 @@ export interface SitePersonnelRow {
   endTime: string;
   workHours: number;
   emergencyHours: number;
+  exactEmergencyHours: number;
+  partialHourRounded: boolean;
   emergencyEntryId?: string;
   applicant: string;
   emergencyStatus: PendingEntry["status"] | null;
@@ -68,21 +70,20 @@ export function getSitePersonnelForDate(
   return personnelEvents
     .filter((pe) => resolveSiteForPersonnel(pe, dayEvents) === site)
     .map((pe) => {
-      const emergency = pending.find((p) => p.personnel === pe.label);
+      const pendingEntry = pending.find((p) => p.personnel === pe.label);
       const att = attendance.find((a) => a.userName === pe.label);
 
-      const startTime = pe.startTime ?? emergency?.startTime ?? att?.checkIn ?? "08:00";
-      const endTime = pe.endTime ?? emergency?.endTime ?? att?.checkOut ?? "17:00";
+      const startTime = pe.startTime ?? pendingEntry?.startTime ?? att?.checkIn ?? "08:00";
+      const endTime = pe.endTime ?? pendingEntry?.endTime ?? att?.checkOut ?? "17:00";
 
       let workHours = 0;
-      if (att?.hours && att.hours > 0) {
-        workHours = att.hours;
-      } else if (startTime && endTime && endTime !== "—") {
+      if (startTime && endTime && endTime !== "—") {
         workHours = calcNetWorkHoursFromTimes(startTime, endTime);
+      } else if (att?.hours && att.hours > 0) {
+        workHours = att.hours;
       }
 
-      const { hours: emergencyHours, status: emergencyStatus } =
-        resolveEmergencyHours(workHours, emergency);
+      const resolved = resolveEmergencyHours(workHours, pendingEntry);
 
       return {
         eventId: pe.id,
@@ -92,10 +93,12 @@ export function getSitePersonnelForDate(
         startTime,
         endTime,
         workHours,
-        emergencyHours,
-        emergencyEntryId: emergency?.id,
-        applicant: emergency?.applicant ?? pe.registeredBy ?? "—",
-        emergencyStatus,
+        emergencyHours: resolved.hours,
+        exactEmergencyHours: resolved.exactHours,
+        partialHourRounded: resolved.partialHourRounded,
+        emergencyEntryId: pendingEntry?.id,
+        applicant: pendingEntry?.applicant ?? pe.registeredBy ?? "—",
+        emergencyStatus: resolved.status,
       };
     });
 }

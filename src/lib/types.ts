@@ -89,6 +89,12 @@ export interface PendingEntry {
   applicant: string;
   personnel: string;
   status: ApprovalStatus;
+  /** 系統計算的精確緊急時數（未進位） */
+  exactHours?: number;
+  /** 未滿整小時以 0.5 計，需管理員確認 */
+  partialHourRounded?: boolean;
+  /** 管理員已手動調整時數 */
+  hoursAdjustedByAdmin?: boolean;
 }
 
 export type RemunerationStatus = "draft" | "pending" | "approved" | "paid";

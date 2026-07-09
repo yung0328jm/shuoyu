@@ -7,6 +7,7 @@ import {
 import { User } from "./types";
 import {
   calcNetWorkHoursFromTimes,
+  resolveEmergencyHours,
   STANDARD_WORK_HOURS,
 } from "./emergency-hours";
 
@@ -96,8 +97,26 @@ export function getWorkStats(userName: string, year: number, month: number) {
       e.personnel === userName
   );
 
-  const emergencyHours = approvedEmergency.reduce((s, e) => s + e.hours, 0);
-  const nightMealDays = approvedEmergency.filter((e) => e.hours >= 3).length;
+  const emergencyHours = approvedEmergency.reduce((sum, entry) => {
+    const pe = scheduleEvents.find((e) => e.date === entry.date);
+    const startTime = pe?.startTime ?? entry.startTime;
+    const endTime = pe?.endTime ?? entry.endTime;
+    const netHours =
+      startTime && endTime
+        ? calcNetWorkHoursFromTimes(startTime, endTime)
+        : 0;
+    return sum + resolveEmergencyHours(netHours, entry).hours;
+  }, 0);
+  const nightMealDays = approvedEmergency.filter((e) => {
+    const pe = scheduleEvents.find((ev) => ev.date === e.date);
+    const startTime = pe?.startTime ?? e.startTime;
+    const endTime = pe?.endTime ?? e.endTime;
+    const netHours =
+      startTime && endTime
+        ? calcNetWorkHoursFromTimes(startTime, endTime)
+        : 0;
+    return resolveEmergencyHours(netHours, e).hours >= 3;
+  }).length;
 
   return {
     workDays,
@@ -139,7 +158,15 @@ export function getWorkDetails(
         e.date.startsWith(prefix)
     )
     .forEach((e) => {
-      emergencyMap.set(e.date, (emergencyMap.get(e.date) || 0) + e.hours);
+      const pe = personnelEvents.find((ev) => ev.date === e.date);
+      const startTime = pe?.startTime ?? e.startTime;
+      const endTime = pe?.endTime ?? e.endTime;
+      const netHours =
+        startTime && endTime
+          ? calcNetWorkHoursFromTimes(startTime, endTime)
+          : 0;
+      const hours = resolveEmergencyHours(netHours, e).hours;
+      emergencyMap.set(e.date, (emergencyMap.get(e.date) || 0) + hours);
     });
 
   return personnelEvents
