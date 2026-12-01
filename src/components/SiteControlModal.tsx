@@ -13,7 +13,10 @@ import {
   getCalendarEvents,
   saveCalendarEvents,
 } from "@/lib/storage";
-import { updateEmergencyEntryStatus } from "@/lib/emergency-hours";
+import {
+  formatEndTimeLabel,
+  updateEmergencyEntryStatus,
+} from "@/lib/emergency-hours";
 import { EmergencyHoursEditor, EmergencyHoursHint } from "@/components/EmergencyHoursEditor";
 import { useAuth } from "@/context/AuthContext";
 
@@ -186,7 +189,7 @@ function PersonnelRow({
     <tr className="text-[#c8cdd5]">
       <td className="py-3 pr-4 font-medium text-white">{row.name}</td>
       <td className="py-3 pr-4 whitespace-nowrap">
-        {row.startTime}–{row.endTime}
+        {row.startTime}–{formatEndTimeLabel(row.startTime, row.endTime)}
       </td>
       <td className="py-3 pr-4">
         {row.workHours >= 8 ? (

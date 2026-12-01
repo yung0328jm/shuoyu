@@ -4,6 +4,7 @@ import { resolveSiteForPersonnel } from "./calendar-site";
 import {
   calcHoursFromTimes,
   calcNetWorkHoursFromTimes,
+  formatEndTimeLabel,
   syncAutoEmergencyEntry,
 } from "./emergency-hours";
 import { getSiteLateTime } from "./site-late-settings";
@@ -323,7 +324,9 @@ export function formatLaborEntryTimes(pe: CalendarEvent): {
   }
   return {
     startTime: pe.startTime,
-    endTime: pe.endTime ?? "—",
+    endTime: pe.endTime
+      ? formatEndTimeLabel(pe.startTime, pe.endTime)
+      : "—",
   };
 }
 

@@ -13,6 +13,7 @@ import {
 } from "@/lib/site-entry";
 import { User } from "@/lib/types";
 import { useDataSyncVersion } from "@/hooks/useDataSyncVersion";
+import { isOvernightShift } from "@/lib/emergency-hours";
 
 type DayEntry = ReturnType<typeof getDaySiteEntries>[number];
 
@@ -76,13 +77,26 @@ export function SiteEntryPanel({
     return entries;
   };
 
-  const refresh = () => {
+  const refresh = (preserveTimeEdits = false) => {
     const siteList = getSites();
     setSites(siteList);
     setEmployees(getEmployeeUsers());
     if (!site && siteList.length > 0) setSite(siteList[0]);
     if (date && site) {
-      setTodayEntries(loadScheduledSelection(date, site));
+      if (preserveTimeEdits) {
+        const entries = getDaySiteEntries(date, site);
+        setTodayEntries(entries);
+        const empList = getEmployeeUsers();
+        setSelectedIds(
+          empList
+            .filter((emp) =>
+              entries.some((e) => e.category === "labor" && e.name === emp.name)
+            )
+            .map((emp) => emp.id)
+        );
+      } else {
+        setTodayEntries(loadScheduledSelection(date, site));
+      }
     }
   };
 
@@ -92,9 +106,14 @@ export function SiteEntryPanel({
 
   const syncVersion = useDataSyncVersion();
 
+  // 切換日期/案場時完整重載；雲端同步時保留使用者正在編輯的時間
   useEffect(() => {
-    refresh();
-  }, [date, site, syncVersion]);
+    refresh(false);
+  }, [date, site]);
+
+  useEffect(() => {
+    refresh(true);
+  }, [syncVersion]);
 
   const toggleEmployee = (id: string) => {
     setSelectedIds((prev) =>
@@ -356,6 +375,14 @@ export function SiteEntryPanel({
                         />
                       </label>
                     </div>
+                    {!edit.stillOnSite &&
+                      edit.start &&
+                      edit.end &&
+                      isOvernightShift(edit.start, edit.end) && (
+                        <p className="mt-2 text-[10px] text-[#f0c040]">
+                          離廠時間早於進廠時間，系統視為跨日加班（次日 {edit.end}）
+                        </p>
+                      )}
                     <label className="mt-2 flex items-center gap-2 text-xs text-[#8b95a5]">
                       <input
                         type="checkbox"

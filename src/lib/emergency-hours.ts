@@ -13,11 +13,28 @@ export interface EmergencyHoursResult {
   status: PendingEntry["status"] | null;
 }
 
+/** 計算起迄工時；若結束時間 ≤ 開始時間，視為跨日（加班到隔天凌晨） */
 export function calcHoursFromTimes(start: string, end: string): number {
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
-  const mins = eh * 60 + em - (sh * 60 + sm);
+  let mins = eh * 60 + em - (sh * 60 + sm);
+  if (mins < 0) mins += 24 * 60;
   return Math.max(0, Math.round((mins / 60) * 10) / 10);
+}
+
+/** 結束時間是否跨日（例如 08:00–01:00） */
+export function isOvernightShift(start: string, end: string): boolean {
+  if (!start || !end || end === "—") return false;
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  return eh * 60 + em <= sh * 60 + sm;
+}
+
+/** 顯示離廠時間；跨日則標示「次日」 */
+export function formatEndTimeLabel(start: string, end: string): string {
+  if (!end || end === "—") return end || "—";
+  if (isOvernightShift(start, end)) return `次日 ${end}`;
+  return end;
 }
 
 /** 扣除午休 1 小時後的淨工時 */
